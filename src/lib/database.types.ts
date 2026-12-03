@@ -36,6 +36,7 @@ export type Database = {
           client_id: string | null;
           name: string | null;
           notes: string | null;
+          pax: number | null;
           created_at: string;
           updated_at: string;
         };
@@ -44,6 +45,7 @@ export type Database = {
           client_id?: string | null;
           name?: string | null;
           notes?: string | null;
+          pax?: number | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -52,6 +54,7 @@ export type Database = {
           client_id?: string | null;
           name?: string | null;
           notes?: string | null;
+          pax?: number | null;
           created_at?: string;
           updated_at?: string;
         };

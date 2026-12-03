@@ -24,6 +24,7 @@ export type CateringEvent = {
   clientId: string | null;
   name: string | null;
   notes: string | null;
+  pax: number | null;
   days: CateringDayMenu[];
 };
 
@@ -32,6 +33,7 @@ export type CateringEventDraft = {
   clientId: string | null;
   name: string;
   notes: string;
+  pax: number | null;
   days: CateringDayMenu[];
 };
 
@@ -185,7 +187,7 @@ async function fetchSoas(): Promise<ViewSoa[]> {
 async function fetchCateringEvents(): Promise<CateringEvent[]> {
   const { data: events, error } = await supabase
     .from("catering_events")
-    .select("id, client_id, name, notes, created_at")
+    .select("id, client_id, name, notes, pax, created_at")
     .order("created_at", { ascending: false });
   throwIfError(error);
   if (!events?.length) return [];
@@ -208,6 +210,7 @@ async function fetchCateringEvents(): Promise<CateringEvent[]> {
     clientId: event.client_id,
     name: event.name,
     notes: event.notes,
+    pax: event.pax,
     days: daysByEvent.get(event.id) ?? [],
   }));
 }
@@ -291,6 +294,7 @@ async function saveCateringEvent(draft: CateringEventDraft): Promise<string> {
     client_id: draft.clientId,
     name: blankToNull(draft.name),
     notes: blankToNull(draft.notes),
+    pax: draft.pax,
     updated_at: new Date().toISOString(),
   };
 

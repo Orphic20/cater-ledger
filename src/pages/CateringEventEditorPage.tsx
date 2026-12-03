@@ -1,17 +1,11 @@
-import { FormEvent, useMemo, useRef, useState } from "react";
+import { FormEvent, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { ArrowLeft, CircleAlert, FileUp, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowLeft, CircleAlert, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/AppShell";
 import { LedgerState } from "@/components/LedgerState";
-import {
-  blankMenuDay,
-  importWordMenu,
-  revalidateRows,
-  validateImportRows,
-  type ImportedMenuRow,
-} from "@/lib/menuImport";
+import { manilaToday } from "@/lib/soa";
 import {
   errorMessage,
   useCateringEvents,
@@ -21,18 +15,41 @@ import {
   type CateringDayMenu,
 } from "@/lib/tracker";
 
-function toRows(days: CateringDayMenu[]): ImportedMenuRow[] {
-  return days.map(day => ({
-    ...blankMenuDay(day.eventDate),
-    eventDate: day.eventDate,
-    rawDate: day.eventDate,
-    breakfast: day.breakfast,
-    amSnacks: day.amSnacks,
-    lunch: day.lunch,
-    pmSnacks: day.pmSnacks,
-    dinner: day.dinner,
-    issues: day.eventDate ? [] : ["Missing date"],
-  }));
+const MEALS = [
+  ["breakfast", "Breakfast"],
+  ["amSnacks", "AM Snacks"],
+  ["lunch", "Lunch"],
+  ["pmSnacks", "PM Snacks"],
+  ["dinner", "Dinner"],
+] as const;
+
+type MealKey = (typeof MEALS)[number][0];
+type MealFlags = Record<MealKey, boolean>;
+
+function emptyMeals(): MealFlags {
+  return { breakfast: false, amSnacks: false, lunch: false, pmSnacks: false, dinner: false };
+}
+
+function mealsFromDay(day: CateringDayMenu): MealFlags {
+  return {
+    breakfast: Boolean(day.breakfast.trim()),
+    amSnacks: Boolean(day.amSnacks.trim()),
+    lunch: Boolean(day.lunch.trim()),
+    pmSnacks: Boolean(day.pmSnacks.trim()),
+    dinner: Boolean(day.dinner.trim()),
+  };
+}
+
+function addDays(iso: string, days: number) {
+  const date = new Date(`${iso}T12:00:00`);
+  date.setDate(date.getDate() + days);
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function dateLabel(iso: string) {
+  return new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
 export default function CateringEventEditorPage({ eventId }: { eventId: string | null }) {
@@ -42,10 +59,7 @@ export default function CateringEventEditorPage({ eventId }: { eventId: string |
     return (
       <AppShell>
         <div className="page-wrap">
-          <LedgerState
-            isLoading={clientsQuery.isLoading || eventsQuery.isLoading}
-            error={clientsQuery.error ?? eventsQuery.error}
-          />
+          <LedgerState isLoading={clientsQuery.isLoading || eventsQuery.isLoading} error={clientsQuery.error ?? eventsQuery.error} />
         </div>
       </AppShell>
     );
@@ -68,39 +82,20 @@ export default function CateringEventEditorPage({ eventId }: { eventId: string |
 
   const params = new URLSearchParams(window.location.search);
   const focusDate = params.get("date") || "";
-  let importedName = "";
-  let importedNotes = "";
-  let importedRows: ImportedMenuRow[] | null = null;
-  if (!existing && params.get("import") === "1") {
-    try {
-      const raw = sessionStorage.getItem("caterledger.menuImport");
-      if (raw) {
-        const payload = JSON.parse(raw) as { name?: string; notes?: string; rows?: ImportedMenuRow[] };
-        importedName = payload.name ?? "";
-        importedNotes = payload.notes ?? "";
-        importedRows = payload.rows ?? null;
-        sessionStorage.removeItem("caterledger.menuImport");
-      }
-    } catch {
-      /* ignore bad payload */
-    }
-  }
-
-  const seedDays = existing?.days
-    ?? (importedRows
-      ? importedRows
-      : focusDate
-        ? [{ eventDate: focusDate, breakfast: "", amSnacks: "", lunch: "", pmSnacks: "", dinner: "" }]
-        : []);
+  const sortedDays = [...(existing?.days ?? [])].sort((a, b) => a.eventDate.localeCompare(b.eventDate));
+  const start = sortedDays[0]?.eventDate || focusDate || manilaToday();
 
   return (
     <EventForm
-      key={existing?.id ?? (importedRows ? "import" : "new")}
+      key={existing?.id ?? "new"}
       existingId={existing?.id}
-      initialName={existing?.name ?? importedName}
+      initialName={existing?.name ?? ""}
       initialClientId={existing?.clientId ?? "unassigned"}
-      initialNotes={existing?.notes ?? importedNotes}
-      initialRows={importedRows ?? toRows(seedDays)}
+      initialNotes={existing?.notes ?? ""}
+      initialPax={existing?.pax == null ? "" : String(existing.pax)}
+      initialStart={start}
+      initialDays={sortedDays.length || 1}
+      initialMeals={sortedDays.map(day => mealsFromDay(day))}
       clients={clientsQuery.data}
     />
   );
@@ -111,66 +106,53 @@ function EventForm({
   initialName,
   initialClientId,
   initialNotes,
-  initialRows,
+  initialPax,
+  initialStart,
+  initialDays,
+  initialMeals,
   clients,
 }: {
   existingId?: string;
   initialName: string;
   initialClientId: string;
   initialNotes: string;
-  initialRows: ImportedMenuRow[];
+  initialPax: string;
+  initialStart: string;
+  initialDays: number;
+  initialMeals: MealFlags[];
   clients: { id: string; name: string | null }[];
 }) {
   const saveEvent = useSaveCateringEvent();
   const deleteEvent = useDeleteCateringEvent();
   const [, setLocation] = useLocation();
-  const fileRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(initialName);
   const [clientId, setClientId] = useState(initialClientId);
-  const [notes, setNotes] = useState(initialNotes);
-  const [rows, setRows] = useState<ImportedMenuRow[]>(() => revalidateRows(initialRows.length ? initialRows : [blankMenuDay()]));
-  const [importing, setImporting] = useState(false);
+  const [startDate, setStartDate] = useState(initialStart);
+  const [dayCount, setDayCount] = useState(String(initialDays));
+  const [pax, setPax] = useState(initialPax);
+  const [meals, setMeals] = useState<MealFlags[]>(() => {
+    const count = Math.max(1, initialDays);
+    return Array.from({ length: count }, (_, index) => initialMeals[index] ?? emptyMeals());
+  });
   const [showDelete, setShowDelete] = useState(false);
-  const focusDate = new URLSearchParams(window.location.search).get("date") || "";
 
-  const sortedRows = useMemo(
-    () => [...rows].sort((a, b) => (a.eventDate || a.rawDate).localeCompare(b.eventDate || b.rawDate)),
-    [rows],
-  );
-  const canSave = validateImportRows(rows);
+  const count = Math.max(0, Math.floor(Number(dayCount)));
+  const paxValue = pax.trim() === "" ? null : Number(pax);
+  const paxInvalid = paxValue == null || !Number.isInteger(paxValue) || paxValue < 1;
+  const canSave = Boolean(startDate) && count >= 1 && !paxInvalid;
 
-  const updateRow = (index: number, patch: Partial<ImportedMenuRow>) => {
-    setRows(current => {
-      const next = current.map((row, i) => (i === index ? { ...row, ...patch } : row));
-      return revalidateRows(next);
-    });
+  const resizeDays = (nextCount: number) => {
+    setMeals(current => Array.from({ length: nextCount }, (_, index) => current[index] ?? emptyMeals()));
   };
 
-  const onImport = async (file: File | null) => {
-    if (!file) return;
-    setImporting(true);
-    try {
-      const result = await importWordMenu(file);
-      setRows(revalidateRows(result.rows));
-      if (result.notes) setNotes(result.notes);
-      if (!name.trim()) {
-        const first = result.rows[0]?.eventDate;
-        const last = result.rows[result.rows.length - 1]?.eventDate;
-        if (first && last) setName(`Menu ${first} to ${last}`);
-      }
-      toast.success(`Imported ${result.rows.length} menu ${result.rows.length === 1 ? "day" : "days"}`);
-    } catch (error) {
-      toast.error(errorMessage(error));
-    } finally {
-      setImporting(false);
-      if (fileRef.current) fileRef.current.value = "";
-    }
+  const toggleMeal = (index: number, key: MealKey) => {
+    setMeals(current => current.map((day, dayIndex) => dayIndex === index ? { ...day, [key]: !day[key] } : day));
   };
 
   const onSave = async (event: FormEvent) => {
     event.preventDefault();
-    if (!canSave) {
-      toast.error("Fix missing, invalid, or duplicate dates before saving.");
+    if (!canSave || paxValue == null) {
+      toast.error("Add the start date, number of days, and number of pax.");
       return;
     }
     try {
@@ -178,19 +160,22 @@ function EventForm({
         id: existingId,
         clientId: clientId === "unassigned" ? null : clientId,
         name,
-        notes,
-        days: rows.map(row => ({
-          eventDate: row.eventDate,
-          breakfast: row.breakfast,
-          amSnacks: row.amSnacks,
-          lunch: row.lunch,
-          pmSnacks: row.pmSnacks,
-          dinner: row.dinner,
-        })),
+        notes: initialNotes,
+        pax: paxValue,
+        days: Array.from({ length: count }, (_, index) => {
+          const flags = meals[index] ?? emptyMeals();
+          return {
+            eventDate: addDays(startDate, index),
+            breakfast: flags.breakfast ? "Yes" : "",
+            amSnacks: flags.amSnacks ? "Yes" : "",
+            lunch: flags.lunch ? "Yes" : "",
+            pmSnacks: flags.pmSnacks ? "Yes" : "",
+            dinner: flags.dinner ? "Yes" : "",
+          };
+        }),
       });
       toast.success(existingId ? "Catering event updated" : "Catering event saved");
-      const backDate = focusDate || rows.map(row => row.eventDate).filter(Boolean).sort()[0] || "";
-      setLocation(backDate ? `/calendar?date=${encodeURIComponent(backDate)}` : "/calendar");
+      setLocation(`/calendar?date=${encodeURIComponent(startDate)}`);
     } catch (error) {
       toast.error(errorMessage(error));
     }
@@ -210,12 +195,12 @@ function EventForm({
   return (
     <AppShell>
       <div className="page-wrap editor-page catering-event-editor">
-        <Link href={focusDate ? `/calendar?date=${encodeURIComponent(focusDate)}` : "/calendar"} className="back-link"><ArrowLeft size={16} />Back to Calendar</Link>
+        <Link href={startDate ? `/calendar?date=${encodeURIComponent(startDate)}` : "/calendar"} className="back-link"><ArrowLeft size={16} />Back to Calendar</Link>
         <div className="page-heading editor-heading">
           <div>
             <div className="eyebrow">{existingId ? "CATERING EVENT" : "NEW CATERING EVENT"}</div>
             <h1>{existingId ? (name.trim() || "Untitled event") : "Add a Catering Event"}</h1>
-            <p>Menus stay with the booking. Billing stays on SOAs until you create one.</p>
+            <p>Name, agency, date, pax, and which meals each day includes.</p>
           </div>
           {existingId && (
             <Button
@@ -235,15 +220,15 @@ function EventForm({
           <section className="form-section">
             <div className="form-section-title">
               <span className="form-step">1</span>
-              <div><h2>Event details</h2><p>Agency, name, and notes for the whole booking.</p></div>
+              <div><h2>Event details</h2><p>Who the booking is for, when it starts, and how many people.</p></div>
             </div>
             <div className="form-grid">
               <label className="form-field">
-                <span>Event name <i>Optional</i></span>
-                <input value={name} onChange={event => setName(event.target.value)} placeholder="e.g. December training menu" />
+                <span>Event name</span>
+                <input value={name} onChange={event => setName(event.target.value)} placeholder="e.g. December training" />
               </label>
               <label className="form-field">
-                <span>Agency <i>Optional</i></span>
+                <span>Agency</span>
                 <div className="select-wrap">
                   <select value={clientId} onChange={event => setClientId(event.target.value)}>
                     <option value="unassigned">Unassigned</option>
@@ -253,90 +238,67 @@ function EventForm({
                   </select>
                 </div>
               </label>
+              <label className="form-field">
+                <span>Date</span>
+                <input type="date" value={startDate} onChange={event => setStartDate(event.target.value)} />
+              </label>
+              <label className="form-field">
+                <span>Number of pax</span>
+                <input inputMode="numeric" value={pax} onChange={event => setPax(event.target.value.replace(/[^\d]/g, ""))} placeholder="e.g. 50" />
+              </label>
+              <label className="form-field">
+                <span>Number of days</span>
+                <input
+                  inputMode="numeric"
+                  value={dayCount}
+                  onChange={event => {
+                    const next = event.target.value.replace(/[^\d]/g, "");
+                    setDayCount(next);
+                    const parsed = Math.floor(Number(next));
+                    if (parsed >= 1) resizeDays(parsed);
+                  }}
+                  placeholder="1"
+                />
+              </label>
             </div>
-            <label className="form-field">
-              <span>Notes <i>Optional</i></span>
-              <textarea value={notes} onChange={event => setNotes(event.target.value)} rows={3} placeholder="Buffet notes, free-flowing coffee, etc." />
-            </label>
           </section>
 
           <section className="form-section catering-section">
             <div className="form-section-title">
               <span className="form-step event-step">2</span>
               <div>
-                <h2>{focusDate ? "Menu for this day" : "Daily menus"}</h2>
-                <p>{focusDate ? "Only this date is shown. The other days in the booking stay as they are." : "One menu per event date. Import a Word menu or enter days manually."}</p>
+                <h2>Meals</h2>
+                <p>Check the meals included on each day.</p>
               </div>
             </div>
-            {!focusDate && <div className="menu-toolbar">
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                className="sr-only"
-                onChange={event => { void onImport(event.target.files?.[0] ?? null); }}
-              />
-              <Button type="button" variant="outline" disabled={importing} onClick={() => fileRef.current?.click()}>
-                <FileUp size={16} />{importing ? "Importing…" : "Import Word Menu"}
-              </Button>
-              <Button type="button" variant="outline" onClick={() => setRows(current => revalidateRows([...current, blankMenuDay()]))}>
-                <Plus size={16} />Add day
-              </Button>
-            </div>}
-
-            <div className="menu-day-list">
-              {(focusDate ? sortedRows.filter(row => row.eventDate === focusDate) : sortedRows).map((row) => {
-                const index = rows.indexOf(row);
-                const focused = Boolean(focusDate);
-                return (
-                  <article key={`${row.eventDate}-${index}`} className={`menu-day-card ${focused ? "menu-day-focused" : ""} ${row.issues.length ? "menu-day-invalid" : ""}`}>
-                    <div className="menu-day-heading">
-                      <label className="form-field">
-                        <span>Event date</span>
-                        <input
-                          type="date"
-                          value={row.eventDate}
-                          readOnly={Boolean(focusDate)}
-                          onChange={event => updateRow(index, { eventDate: event.target.value, rawDate: event.target.value })}
-                        />
-                      </label>
-                      {!focusDate && (
-                        <button
-                          type="button"
-                          className="icon-button"
-                          aria-label="Remove day"
-                          onClick={() => setRows(current => revalidateRows(current.filter((_, i) => i !== index)))}
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      )}
-                    </div>
-                    {row.issues.length > 0 && (
-                      <div className="menu-day-issues"><CircleAlert size={14} />{row.issues.join(" · ")}</div>
-                    )}
-                    <div className="menu-meal-grid">
-                      {([
-                        ["breakfast", "Breakfast"],
-                        ["amSnacks", "AM Snacks"],
-                        ["lunch", "Lunch"],
-                        ["pmSnacks", "PM Snacks"],
-                        ["dinner", "Dinner"],
-                      ] as const).map(([key, label]) => (
-                        <label className="form-field" key={key}>
-                          <span>{label}</span>
-                          <textarea
-                            rows={4}
-                            value={row[key]}
-                            onChange={event => updateRow(index, { [key]: event.target.value })}
-                            placeholder="Leave blank if none"
-                          />
-                        </label>
-                      ))}
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+            {startDate && count >= 1 ? (
+              <div className="menu-day-list">
+                {Array.from({ length: count }, (_, index) => {
+                  const date = addDays(startDate, index);
+                  const flags = meals[index] ?? emptyMeals();
+                  return (
+                    <article key={date} className="menu-day-card">
+                      <div className="menu-day-heading">
+                        <div>
+                          <strong>Day {index + 1}</strong>
+                          <p className="meal-day-date">{dateLabel(date)}</p>
+                        </div>
+                      </div>
+                      <div className="meal-checks">
+                        {MEALS.map(([key, label]) => (
+                          <label key={key} className="meal-check">
+                            <input type="checkbox" checked={flags[key]} onChange={() => toggleMeal(index, key)} />
+                            <span>{label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="meal-day-date">Pick a start date and at least one day.</p>
+            )}
           </section>
 
           {showDelete && existingId && (
@@ -352,20 +314,14 @@ function EventForm({
           )}
 
           <div className="form-footer">
-            <div className="form-footer-note">
-              {focusDate
-                ? "Saving keeps the other days in this booking."
-                : canSave
-                  ? `${rows.length} ${rows.length === 1 ? "day" : "days"} ready to save.`
-                  : "Fix date issues in the preview before saving."}
-            </div>
+            <div className="form-footer-note">{count >= 1 ? `${count} ${count === 1 ? "day" : "days"} · ${pax || "—"} pax` : "Add the date, days, and pax."}</div>
             <div className="footer-actions">
               {existingId && (
                 <Button type="button" variant="outline" className="delete-outline" onClick={() => setShowDelete(true)}>
                   <Trash2 size={15} />Delete
                 </Button>
               )}
-              <Button type="button" variant="outline" onClick={() => setLocation("/calendar")}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={() => setLocation(startDate ? `/calendar?date=${encodeURIComponent(startDate)}` : "/calendar")}>Cancel</Button>
               <Button type="submit" className="save-button" disabled={!canSave || saveEvent.isPending}>
                 <Save size={16} />Save event
               </Button>

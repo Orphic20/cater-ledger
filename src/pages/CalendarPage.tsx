@@ -1,13 +1,11 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { CalendarDays, ChevronLeft, ChevronRight, FileUp, Plus, UtensilsCrossed } from "lucide-react";
-import { toast } from "sonner";
+import { CalendarDays, ChevronLeft, ChevronRight, Plus, UtensilsCrossed } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/AppShell";
 import { LedgerState } from "@/components/LedgerState";
-import { importWordMenu } from "@/lib/menuImport";
 import { manilaToday } from "@/lib/soa";
-import { errorMessage, useCateringEvents, useClients, type CateringEvent } from "@/lib/tracker";
+import { useCateringEvents, useClients, type CateringEvent } from "@/lib/tracker";
 
 const monthLabel = (year: number, month: number) =>
   new Date(year, month, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
@@ -23,15 +21,15 @@ function eventTitle(event: CateringEvent) {
 }
 
 function mealPreview(day: CateringEvent["days"][number] | undefined) {
-  if (!day) return "No menu for this date";
+  if (!day) return "No meals for this date";
   const parts = [
-    day.breakfast && `B: ${day.breakfast.split("\n")[0]}`,
-    day.amSnacks && `AM: ${day.amSnacks.split("\n")[0]}`,
-    day.lunch && `L: ${day.lunch.split("\n")[0]}`,
-    day.pmSnacks && `PM: ${day.pmSnacks.split("\n")[0]}`,
-    day.dinner && `D: ${day.dinner.split("\n")[0]}`,
+    day.breakfast && "Breakfast",
+    day.amSnacks && "AM Snacks",
+    day.lunch && "Lunch",
+    day.pmSnacks && "PM Snacks",
+    day.dinner && "Dinner",
   ].filter(Boolean);
-  return parts.slice(0, 2).join(" · ") || "Menu saved";
+  return parts.join(" · ") || "No meals checked";
 }
 
 export default function CalendarPage() {
@@ -39,7 +37,6 @@ export default function CalendarPage() {
   const eventsQuery = useCateringEvents();
   const [, setLocation] = useLocation();
   const today = manilaToday();
-  const fileRef = useRef<HTMLInputElement>(null);
   const openedDate = new URLSearchParams(window.location.search).get("date") ?? "";
   const startDate = /^\d{4}-\d{2}-\d{2}$/.test(openedDate) ? openedDate : today;
   const [monthCursor, setMonthCursor] = useState(() => {
@@ -95,27 +92,6 @@ export default function CalendarPage() {
     setSelectedDate(today);
   };
 
-  const importAndCreate = async (file: File | null) => {
-    if (!file) return;
-    try {
-      const result = await importWordMenu(file);
-      const payload = {
-        name: result.rows[0] && result.rows[result.rows.length - 1]
-          ? `Menu ${result.rows[0].eventDate} to ${result.rows[result.rows.length - 1].eventDate}`
-          : "Imported menu",
-        notes: result.notes,
-        rows: result.rows,
-      };
-      sessionStorage.setItem("caterledger.menuImport", JSON.stringify(payload));
-      toast.success(`Loaded ${result.rows.length} days — review and save`);
-      setLocation("/calendar/events/new?import=1");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : errorMessage(error));
-    } finally {
-      if (fileRef.current) fileRef.current.value = "";
-    }
-  };
-
   return (
     <AppShell>
       <div className="page-wrap calendar-page calendar-split-page">
@@ -142,16 +118,6 @@ export default function CalendarPage() {
                 <span className="calendar-count">{monthEventCount} {monthEventCount === 1 ? "event" : "events"}</span>
               </div>
               <div className="calendar-toolbar-actions">
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept=".doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                  className="sr-only"
-                  onChange={event => { void importAndCreate(event.target.files?.[0] ?? null); }}
-                />
-                <Button type="button" variant="outline" onClick={() => fileRef.current?.click()}>
-                  <FileUp size={16} />Import Word Menu
-                </Button>
                 <Button className="add-button" onClick={() => setLocation("/calendar/events/new")}>
                   <Plus size={16} />Add Catering Event
                 </Button>
@@ -238,7 +204,7 @@ export default function CalendarPage() {
               <div className="empty-state compact-empty">
                 <span className="empty-icon"><CalendarDays size={19} /></span>
                 <h3>No events this day</h3>
-                <p>Add a catering event or import a Word menu.</p>
+                <p>Add a catering event for this day.</p>
                 <Button variant="outline" onClick={() => setLocation(`/calendar/events/new?date=${encodeURIComponent(selectedDate)}`)}>
                   <Plus size={15} />Add Catering Event
                 </Button>

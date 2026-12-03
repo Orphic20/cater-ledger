@@ -8,14 +8,6 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "src"),
-      buffer: "buffer/",
-      stream: path.resolve(import.meta.dirname, "src/shims/node-stream.ts"),
     },
-  },
-  define: {
-    global: "globalThis",
-  },
-  optimizeDeps: {
-    include: ["buffer", "word-extractor", "mammoth"],
   },
 });

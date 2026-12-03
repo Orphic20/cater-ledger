@@ -6,6 +6,7 @@ create table if not exists public.catering_events (
   client_id uuid references public.clients(id) on delete set null,
   name text,
   notes text,
+  pax integer,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -23,6 +24,9 @@ create table if not exists public.catering_event_days (
   updated_at timestamptz not null default now(),
   unique (event_id, event_date)
 );
+
+alter table public.catering_events
+  add column if not exists pax integer;
 
 alter table public.soas
   add column if not exists catering_event_id uuid references public.catering_events(id) on delete set null;
