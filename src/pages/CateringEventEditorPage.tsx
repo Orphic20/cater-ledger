@@ -204,7 +204,7 @@ function EventForm({
           <div className="print-brand">
             <img src="/lai-logo.webp" alt="" />
             <div>
-              <strong>LAi Catering</strong>
+              <strong>LAi Catering Services</strong>
               <span>CATERING EVENT</span>
             </div>
           </div>

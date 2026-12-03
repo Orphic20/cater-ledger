@@ -79,7 +79,7 @@ function ClientAccount({ client, soas }: { client: Client; soas: ViewSoa[] }) {
     <div className="print-brand">
       <img src="/lai-logo.webp" alt="" />
       <div>
-        <strong>LAi Catering</strong>
+        <strong>LAi Catering Services</strong>
         <span>AGENCY ACCOUNT</span>
       </div>
     </div>

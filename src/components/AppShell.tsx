@@ -10,8 +10,8 @@ function BrandLockup() {
     <Link href="/" className="brand-lockup">
       <span className="brand-mark"><img src="/lai-logo.webp" alt="" /></span>
       <span className="brand-name">
-        <strong>LAi Catering</strong>
-        <small>CLIENT, SOA, AND EVENT TRACKER</small>
+        <strong>LAi Catering Services</strong>
+        <small>CLIENT TRACKER</small>
       </span>
     </Link>
   );
