@@ -1,6 +1,6 @@
 import { FormEvent, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { ArrowLeft, ChevronDown, CircleAlert, Phone, Pencil, Printer, Trash2, UserRound, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, CircleAlert, FilePlus2, Phone, Pencil, Printer, Trash2, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/AppShell";
@@ -152,6 +152,9 @@ function ClientAccount({ client, soas }: { client: Client; soas: ViewSoa[] }) {
           <h2>Statements of Account</h2>
           <p>{records.length} {records.length === 1 ? "SOA" : "SOAs"} · {year}</p>
         </div>
+        <Button className="add-button no-print" onClick={() => setLocation(`/soa/new?clientId=${encodeURIComponent(client.id)}`)}>
+          <FilePlus2 size={17} />+ Add SOA
+        </Button>
       </div>
       {records.length ? (
         <>
@@ -211,7 +214,7 @@ function ClientAccount({ client, soas }: { client: Client; soas: ViewSoa[] }) {
         <div className="empty-state compact-empty">
           <h3>No SOAs for {year}</h3>
           <p>This agency has no statements dated in the selected year.</p>
-          <Link href="/soa/new" className="text-link no-print">Add an SOA →</Link>
+          <Link href={`/soa/new?clientId=${encodeURIComponent(client.id)}`} className="text-link no-print">Add an SOA →</Link>
         </div>
       )}
     </section>
