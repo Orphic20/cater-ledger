@@ -76,6 +76,13 @@ function ClientAccount({ client, soas }: { client: Client; soas: ViewSoa[] }) {
 
   return <AppShell><div className="page-wrap agency-print-page">
     <Link href={`/${query}`} className="back-link no-print"><ArrowLeft size={16} />Back to Dashboard</Link>
+    <div className="print-brand">
+      <img src="/lai-logo.webp" alt="" />
+      <div>
+        <strong>LAi Catering</strong>
+        <span>AGENCY ACCOUNT</span>
+      </div>
+    </div>
     <div className="page-heading detail-heading">
       <div>
         <div className="eyebrow">AGENCY ACCOUNT</div>

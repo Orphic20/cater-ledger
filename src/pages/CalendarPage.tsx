@@ -144,16 +144,7 @@ export default function CalendarPage() {
                     >
                       <span className="calendar-day-number">{day}</span>
                       {shown.map(event => (
-                        <span
-                          key={event.id}
-                          className="calendar-event-pill"
-                          onClick={click => {
-                            click.stopPropagation();
-                            setLocation(`/calendar/events/${event.id}?date=${encodeURIComponent(dayString)}`);
-                          }}
-                        >
-                          {eventTitle(event)}
-                        </span>
+                        <span key={event.id} className="calendar-event-pill">{eventTitle(event)}</span>
                       ))}
                       {more > 0 && <span className="calendar-more">+{more} more</span>}
                     </button>

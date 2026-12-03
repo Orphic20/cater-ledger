@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { ArrowLeft, CircleAlert, Save, Trash2 } from "lucide-react";
+import { ArrowLeft, CircleAlert, Printer, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/AppShell";
@@ -136,6 +136,9 @@ function EventForm({
   });
   const [showDelete, setShowDelete] = useState(false);
 
+  const agencyName = clientId === "unassigned"
+    ? "Unassigned"
+    : (clients.find(client => client.id === clientId)?.name?.trim() || "Unnamed agency");
   const count = Math.max(0, Math.floor(Number(dayCount)));
   const paxValue = pax.trim() === "" ? null : Number(pax);
   const paxInvalid = paxValue == null || !Number.isInteger(paxValue) || paxValue < 1;
@@ -192,9 +195,40 @@ function EventForm({
     }
   };
 
+  const endDate = startDate && count >= 1 ? addDays(startDate, count - 1) : "";
+
   return (
     <AppShell>
       <div className="page-wrap editor-page catering-event-editor">
+        <section className="event-print-sheet">
+          <div className="print-brand">
+            <img src="/lai-logo.webp" alt="" />
+            <div>
+              <strong>LAi Catering</strong>
+              <span>CATERING EVENT</span>
+            </div>
+          </div>
+          <h1>{name.trim() || "Untitled event"}</h1>
+          <div className="event-print-facts">
+            <div><span>AGENCY</span><strong>{agencyName}</strong></div>
+            <div><span>PAX</span><strong>{pax || "—"}</strong></div>
+            <div><span>START</span><strong>{startDate ? dateLabel(startDate) : "—"}</strong></div>
+            <div><span>DAYS</span><strong>{count >= 1 ? String(count) : "—"}</strong></div>
+            {endDate && endDate !== startDate && <div><span>END</span><strong>{dateLabel(endDate)}</strong></div>}
+          </div>
+          {startDate && count >= 1 && Array.from({ length: count }, (_, index) => {
+            const date = addDays(startDate, index);
+            const flags = meals[index] ?? emptyMeals();
+            const chosen = MEALS.filter(([key]) => flags[key]).map(([, label]) => label);
+            return (
+              <article key={date} className="event-print-day">
+                <strong>Day {index + 1}</strong>
+                <p className="meal-day-date">{dateLabel(date)}</p>
+                <p>{chosen.length ? chosen.join(" · ") : "No meals checked"}</p>
+              </article>
+            );
+          })}
+        </section>
         <Link href={startDate ? `/calendar?date=${encodeURIComponent(startDate)}` : "/calendar"} className="back-link"><ArrowLeft size={16} />Back to Calendar</Link>
         <div className="page-heading editor-heading">
           <div>
@@ -202,18 +236,23 @@ function EventForm({
             <h1>{existingId ? (name.trim() || "Untitled event") : "Add a Catering Event"}</h1>
             <p>Name, agency, date, pax, and which meals each day includes.</p>
           </div>
-          {existingId && (
-            <Button
-              className="add-button"
-              onClick={() => {
-                const query = new URLSearchParams({ eventId: existingId });
-                if (clientId !== "unassigned") query.set("clientId", clientId);
-                setLocation(`/soa/new?${query.toString()}`);
-              }}
-            >
-              Create SOA
+          <div className="heading-actions no-print">
+            <Button type="button" variant="outline" onClick={() => window.print()}>
+              <Printer size={15} />Print
             </Button>
-          )}
+            {existingId && (
+              <Button
+                className="add-button"
+                onClick={() => {
+                  const query = new URLSearchParams({ eventId: existingId });
+                  if (clientId !== "unassigned") query.set("clientId", clientId);
+                  setLocation(`/soa/new?${query.toString()}`);
+                }}
+              >
+                Create SOA
+              </Button>
+            )}
+          </div>
         </div>
 
         <form className="editor-card" onSubmit={onSave}>

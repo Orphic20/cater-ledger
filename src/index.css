@@ -81,7 +81,7 @@
 .agency-contact-sub{margin-top:3px;font-size:10px;color:#878c82}
 .agency-contact-block{display:grid;gap:6px;margin-top:10px}
 .agency-contact-block .contact-line{margin:0!important}
-.print-only{display:none}
+.print-only,.print-brand,.event-print-sheet{display:none}
 .print-meta{margin-top:8px!important;color:#73786f!important;font-size:12px!important}
 
 @media print{
@@ -101,6 +101,21 @@
   .agency-print-page .clickable-row{cursor:default}
   .agency-print-page tfoot td{font-weight:700;border-top:2px solid #bbb;padding-top:10px}
   .status-pill{border:1px solid currentColor}
+  body,.app-frame,.main-column,.main-content{background:#fff!important}
+  [data-sonner-toaster]{display:none!important}
+  .print-brand{display:flex!important;align-items:center;gap:12px;margin:0 0 18px}
+  .print-brand img{width:56px;height:56px;object-fit:contain}
+  .print-brand strong{display:block;font-family:Georgia,serif;font-size:22px;font-weight:500;color:#27352b}
+  .print-brand span{display:block;margin-top:2px;color:#73786f;font-size:11px;font-weight:700;letter-spacing:.08em}
+  .catering-event-editor .back-link,.catering-event-editor .page-heading,.catering-event-editor form{display:none!important}
+  .event-print-sheet{display:block!important}
+  .event-print-sheet h1{margin:0;font-family:Georgia,serif;font-size:28px;font-weight:500;color:#27352b}
+  .event-print-facts{display:grid;grid-template-columns:1fr 1fr;gap:10px 28px;margin:16px 0 8px}
+  .event-print-facts div{display:grid;gap:2px}
+  .event-print-facts span{color:#73786f;font-size:11px;font-weight:700;letter-spacing:.06em}
+  .event-print-facts strong{font-size:14px;font-weight:650;color:#27352b}
+  .event-print-day{break-inside:avoid;padding:12px 0;border-bottom:1px solid #ddd}
+  .event-print-day p{margin:4px 0 0;color:#324c3c}
 }
 @media(max-width:1100px){.insights-split,.contributor-highlights{grid-template-columns:1fr}}
 @media(max-width:760px){
@@ -148,7 +163,7 @@
 .calendar-day-button{display:flex;flex-direction:column;align-items:stretch;gap:4px;width:100%;text-align:left;border:0;background:#fffefa;cursor:pointer}
 .calendar-day-button:hover{background:#f7faf4}
 .calendar-day.selected-day{outline:2px solid #315747;outline-offset:-2px;background:#f4f8f2}
-.calendar-event-pill{display:block;padding:3px 6px;border-radius:6px;background:#e8efe5;color:#35533c;font-size:9px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.calendar-event-pill{display:block;padding:3px 6px;border-radius:6px;background:#e8efe5;color:#35533c;font-size:9px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
 .calendar-more{font-size:9px;color:#73806f;font-weight:650;padding-left:2px}
 .calendar-legend{display:flex;gap:14px;padding:10px 14px 14px;color:#858980;font-size:10px}
 .calendar-legend span{display:inline-flex;align-items:center;gap:6px}
@@ -210,7 +225,8 @@
   .page-heading p,.form-section-title p{overflow-wrap:anywhere}
   .heading-actions{width:100%;margin-left:0;justify-content:flex-start}
   .editor-heading{flex-direction:column;align-items:stretch}
-  .editor-heading .add-button,.calendar-toolbar-actions .add-button,.section-heading .add-button{width:100%}
+  .editor-heading .heading-actions{flex-direction:column;align-items:stretch}
+  .editor-heading .heading-actions button,.editor-heading .add-button,.calendar-toolbar-actions .add-button,.section-heading .add-button{width:100%}
   .chart-heading,.day-pane-header{flex-direction:column;align-items:flex-start;gap:8px}
   .summary-card>strong,.highlight-card strong{overflow-wrap:anywhere}
   .form-field input,.form-field select,.select-wrap select,.form-field textarea,.client-search input{font-size:16px}
