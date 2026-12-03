@@ -193,7 +193,7 @@ export default function CalendarPage() {
                       <span className="day-event-icon"><UtensilsCrossed size={16} /></span>
                       <div className="day-event-copy">
                         <strong>{eventTitle(event)}</strong>
-                        <span>{clientName(event.clientId)}</span>
+                        <span>{clientName(event.clientId)}{event.pax != null ? ` · ${event.pax} pax` : ""}</span>
                         <small>{mealPreview(dayMenu)}</small>
                       </div>
                     </Link>
